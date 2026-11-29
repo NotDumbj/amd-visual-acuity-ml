@@ -1,0 +1,404 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\graphicspath{{figures/}}
+\makeatletter\def\xfigwd{0pt}\makeatother % caption width helper used by ieeeaccess.cls for plain figure environments
+\input{generated/macros.tex}
+\makeatletter\newcommand\inputtable[1]{\@@input #1 }\makeatother
+
+\emergencystretch=1.5em
+\makeatletter\gdef\thevol{1}\gdef\theyear{2026}\makeatother
+\begin{document}
+\history{Machine Learning Lab project report (CLO2), Bahria University Islamabad Campus. Submitted in week 13.}
+\doi{Course project, not a published article}
+
+\title{Patient-Grouped Machine Learning Classification of Visual Acuity Groups from OCT Biomarkers in Neovascular Age-Related Macular Degeneration}
+
+\author{\uppercase{Jibran}\authorrefmark{1} and \uppercase{[Group Member 2]}\authorrefmark{1}}
+\address[1]{Department of Computer Science, Bahria University, Islamabad Campus, Islamabad, Pakistan (Course: Machine Learning Lab; Instructor: Engr. Kamran Khan)}
+
+\markboth
+{Jibran \headeretal: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
+{Jibran \headeretal: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
+
+\corresp{Corresponding author: Jibran (Bahria University, Islamabad Campus).}
+
+\begin{abstract}
+Optical coherence tomography (OCT) is the main imaging modality for monitoring eyes treated for neovascular age-related macular degeneration (nAMD), and quantitative OCT biomarkers are known to be associated with vision. This project builds and evaluates a supervised classification system that predicts the visual acuity (VA) group \texttt{grouped\_VA} (four ETDRS letter bands: 0--35, 36--52, 53--69 and $\geq$70) from eight deep-learning-segmented OCT volumes and demographic and visit information in the public Moorfields Eye Hospital longitudinal nAMD dataset. Because every patient contributes many correlated scans (both eyes, many visits), the data were split by patient ID with a stratified group split (\trainPatients{} patients / \trainRows{} scans for training, \testPatients{} patients / \testRows{} scans for testing, no patient overlap), and all model selection used patient-grouped cross-validation. Eight classifiers were compared: a majority-class baseline, logistic regression, decision tree, $k$-nearest neighbours, an RBF support vector machine, random forest, histogram gradient boosting and XGBoost. The tree ensembles performed best and were statistically very close; the tuned histogram gradient boosting model was selected (cross-validated macro-F1 \cvMacroF{}$\pm$\cvMacroFsd{}). On the untouched test set it reached macro-F1 \testMacroF{}, accuracy \testAcc{}, balanced accuracy \testBalAcc{}, quadratic weighted kappa \testQWK{} and macro one-vs-rest ROC-AUC \testAUC{}. The extreme bands are recognised much better than the two middle bands. A Tkinter application exposes the saved pipeline for interactive prediction. The results show that segmented OCT volumes carry clear but limited information about VA band, and that patient-level splitting is essential for honest evaluation.
+\end{abstract}
+
+\begin{keywords}
+Age-related macular degeneration, classification, gradient boosting, group cross-validation, optical coherence tomography, visual acuity, data leakage.
+\end{keywords}
+
+\titlepgskip=-15pt
+
+\maketitle
+
+%=====================================================================
+\section{Introduction}
+\label{sec:introduction}
+\PARstart{N}{eovascular} age-related macular degeneration (nAMD) is a leading cause of severe vision loss in older adults and is treated with repeated intravitreal anti-VEGF injections. Treatment decisions are guided by optical coherence tomography (OCT), which shows retinal fluid and other lesion components \cite{schmidt2016paradigm}. Deep-learning segmentation now allows these components to be measured automatically and in volume \cite{defauw2018clinically,moraes2021quantitative}, and earlier work found associations between OCT parameters and visual acuity (VA) \cite{keane2008relationship}.
+
+The Machine Learning Lab project asks for a classification system that predicts the VA group (\texttt{grouped\_VA}) from the retinal and patient features of a real ophthalmology dataset, together with preprocessing, exploratory data analysis (EDA), comparison of several algorithms, a justified final model and a graphical user interface (GUI). The dataset contains many records per patient, so the assignment explicitly forbids a random row-wise train--test split.
+
+The contributions of this work are:
+\begin{itemize}
+\item a leakage-safe pipeline with a patient-grouped, class-stratified train--test split and patient-grouped cross-validation for every modelling decision;
+\item a comparison of eight classifiers under identical preprocessing, with hyper-parameter tuning of the most promising models;
+\item an evaluation on a held-out set of \testPatients{} unseen patients with metrics suited to an imbalanced, ordinal target;
+\item a validated Tkinter GUI and an automated test suite (\nPassed{} of \nTests{} test cases passed).
+\end{itemize}
+
+%=====================================================================
+\section{Related Work}
+Automated OCT analysis in nAMD has moved from detection to quantification. Schlegl \emph{et al.} \cite{schlegl2018fully} and Keenan \emph{et al.} \cite{keenan2021automated} showed that deep learning can quantify intraretinal fluid (IRF) and subretinal fluid (SRF) volumes reliably. De Fauw \emph{et al.} \cite{defauw2018clinically} introduced the 3-D segmentation network that, in later work by the same group, produced the volumes used here \cite{yim2020predicting,moraes2021quantitative}. Moraes \emph{et al.} \cite{moraes2024quantifying} released the longitudinal dataset analysed in this project and described how the segmented features change during the first treatment year. Clinical outcomes of the underlying Moorfields cohort were reported by Fasler \emph{et al.} \cite{fasler2019one}.
+
+Several studies predicted VA with machine learning. Rohm \emph{et al.} \cite{rohm2018predicting} predicted VA after anti-VEGF loading from OCT and clinical data and reported errors of several ETDRS letters. Schmidt-Erfurth \emph{et al.} \cite{schmidt2018machine} used random forests on automatically segmented OCT biomarkers and found that baseline VA explained much more of the follow-up VA than the imaging features, which explained only a modest share. These results suggest that OCT volumes alone give only partial information about vision, which matches what we observe. Unlike those regression studies, this project frames VA as a four-class problem defined by the dataset and focuses on leakage-free evaluation of standard classifiers.
+
+%=====================================================================
+\section{Dataset Description}
+The dataset is \texttt{AMD\_longitudinal\_MEH\_v4.csv} from Moraes \emph{et al.} \cite{moraes2024quantifying}. It contains \rawRows{} rows and 16 columns from \rawPatients{} patient IDs. Each row is one OCT scan of one eye at one visit, acquired on a Topcon 3D OCT-2000 device ($512\times885\times128$ voxels; one voxel is $2.60\times11.72\times47.24~\mu$m). Table~\ref{tab:features} lists the variables. In the released file, every ID has scans of both eyes, IDs have between 2 and 216 rows (median 45), and \multiVAshare{}\% of patients appear in more than one VA group over time.
+
+\begin{table}[!t]
+\caption{Variables in the dataset (from the dataset documentation).}
+\label{tab:features}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.25cm}p{1.3cm}p{4.3cm}@{}}
+\toprule
+Variable & Type & Description \\
+\midrule
+ID & identifier & anonymous patient ID (grouping key, not a feature)\\
+DaysSinceBaseline & integer & days since first injection (negative = before)\\
+Eye, FirstTreatedEye & nominal & Left/Right; first treated eye Left/Right/Both\\
+Gender & nominal & Female/Male\\
+grouped\_ethnicity & nominal & White, Black, Asian, Other or unknown\\
+grouped\_age & ordinal & 50--59, 60--69, 70--79, $\geq$80\\
+Neurosensory, RPE & numeric & voxels of neurosensory retina and retinal pigment epithelium\\
+IRF, SRF, SHRM & numeric & voxels of intraretinal fluid, subretinal fluid, subretinal hyperreflective material\\
+Drusenoid/Serous/ Fibrovascular\_PED & numeric & voxels of the three pigment epithelial detachment types\\
+\textbf{grouped\_VA} & ordinal target & 0--35, 36--52, 53--69, $\geq$70 ETDRS letters\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textit{Data quality.} The target is missing in \dropTarget{} rows. All eight OCT features are missing together in 32,337 rows (a whole scan is absent), never individually. There are 577 exact duplicate rows, all of them rows without OCT data. Demographic fields are missing in at most 16 rows. No negative voxel counts occur.
+
+%=====================================================================
+\section{Problem Formulation}
+Let $\mathbf{x}_i\in\mathbb{R}^{d}$ be the features of scan $i$ of patient $g(i)$ and $y_i\in\{0\text{--}35, 36\text{--}52, 53\text{--}69, \geq70\}$ its VA band. We learn $f:\mathbf{x}\mapsto y$ that generalises to \emph{new patients}. Because scans of one patient are strongly dependent, the generalisation estimate must be computed on patients that are never seen in training. The classes are imbalanced and ordered, so the primary criterion is the macro-averaged F1 score; quadratic weighted kappa (QWK) \cite{cohen1968weighted} is reported to reward predictions that fall in a neighbouring band rather than a distant one.
+
+%=====================================================================
+\section{Methodology}
+Fig.~\ref{fig:pipeline} summarises the workflow. All code is in Python with scikit-learn \cite{pedregosa2011scikit} and XGBoost \cite{chen2016xgboost}, and a fixed random seed (42) is used throughout.
+
+\begin{figure}[!t]
+\centering
+\fbox{\parbox{0.94\columnwidth}{\small\centering
+Raw CSV (\rawRows{} rows) $\rightarrow$ cleaning (\cleanRows{} rows)\\[2pt]
+$\downarrow$ StratifiedGroupKFold by patient ID (1 of 5 folds held out)\\[2pt]
+\textbf{Train.csv} (\trainPatients{} patients) \hfill \textbf{test.csv} (\testPatients{} patients)\\[2pt]
+$\downarrow$ EDA, 5-fold grouped CV of 8 models \hfill $|$ \\[2pt]
+$\downarrow$ randomized search (grouped CV) \hfill $|$ \\[2pt]
+$\downarrow$ selection, refit on all of Train.csv \hfill $|$ \\[2pt]
+\texttt{best\_model.joblib} $\longrightarrow$ single final evaluation $\longleftarrow$ \\[2pt]
+$\downarrow$ Tkinter GUI}}
+\caption{Experimental workflow. The test partition is used only once, after the final model has been selected.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Patient-grouped data split}
+After cleaning, the data were split with \texttt{Stratified\-Group\-KFold} (5 folds, shuffled, seed 42), and one fold was held out as the test set. This keeps all scans of a patient in a single partition and keeps class proportions as close as possible to the full data. The split was checked by code: the patient-ID intersection is empty, the test set holds 20.0\% of the rows, and the class shares of the two partitions differ by less than 0.1 percentage points (Fig.~\ref{fig:target}). The patient ID is used only as the grouping key and never as a feature.
+
+\subsection{Data preprocessing}
+\label{sec:prep}
+Rows were removed only if they could not be used: \dropTarget{} rows without a target and a further \dropOCT{} labelled rows without any OCT measurement. This left \cleanRows{} rows from \cleanPatients{} patients. All other steps are inside a scikit-learn \texttt{Pipeline}, so they are learned on the training folds only:
+\begin{itemize}
+\item \textit{Feature engineering:} \texttt{IsFirstTreatedEye} = 1 if the scanned eye is the first treated eye (or both eyes started together). Invalid values (negative voxel counts, \texttt{DaysSinceBaseline} outside $[-5000, 6000]$) are set to missing.
+\item \textit{Imputation:} median for numeric features and most-frequent value for categorical ones. This protects the GUI and future data, although the cleaned data have no missing values left.
+\item \textit{Transformation:} $\log(1+x)$ on the eight OCT volumes, which are highly skewed with many exact zeros, followed by standardisation for distance-based and linear models.
+\item \textit{Encoding:} one-hot encoding of Eye, FirstTreatedEye, Gender and ethnicity; ordinal encoding of the age group.
+\item \textit{Outliers:} large volumes are real large lesions, not errors, so they are kept. The log transform limits their influence.
+\item \textit{Imbalance:} balanced class weights (or balanced sample weights for XGBoost).
+\end{itemize}
+This gives 22 model inputs. No features were removed beforehand; the role of each feature is examined afterwards with permutation importance.
+
+%=====================================================================
+\section{Exploratory Data Analysis}
+EDA was carried out on \texttt{Train.csv} only, so that the test set does not influence any decision. Fig.~\ref{fig:target} shows the class imbalance: $\geq$70 letters makes up 47.1\% of scans and 36--52 letters only 11.6\%. A majority-class predictor therefore already reaches \majorityAcc{} accuracy, and accuracy alone would be misleading.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{03_target_distribution.png}
+\caption{Left: class distribution in Train.csv. Right: class shares in the training and test partitions after the patient-grouped split.}
+\label{fig:target}
+\end{figure}
+
+The OCT volumes are strongly right-skewed (skewness up to 59.6 for serous PED). Serous PED is zero in 65.4\% of scans and IRF, SRF and SHRM are zero in 17--19\%. On the raw scale the $1.5\times$IQR rule flags 10--20\% of rows for the lesion features, but none for IRF, SRF and SHRM after the log transform. Fig.~\ref{fig:box} shows a clear monotonic trend: eyes with worse vision have more SHRM, fibrovascular PED, IRF and SRF, and slightly thinner neurosensory retina and RPE. The median SHRM volume is about 480 times larger in the 0--35 band than in the $\geq$70 band (131,590 vs.\ 273 voxels). The Spearman correlations with the ordinal VA band (Fig.~\ref{fig:corr}) are $-0.51$ for SHRM, $-0.41$ for fibrovascular PED, $-0.36$ for IRF, $-0.25$ for SRF, $+0.42$ for RPE, $+0.24$ for neurosensory retina and $-0.20$ for the age group. Drusenoid PED, serous PED and \texttt{DaysSinceBaseline} are almost uncorrelated with VA. The class distributions overlap heavily, so a perfect separation cannot be expected.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.88\textwidth]{06_oct_by_class_boxplots.png}
+\caption{OCT biomarker volumes ($\log(1+\text{voxels})$) by VA group in the training set.}
+\label{fig:box}
+\end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\columnwidth]{08_correlation_heatmap.png}
+\caption{Spearman correlation matrix of numeric features, the ordinal age group and the ordinal VA band (training set).}
+\label{fig:corr}
+\end{figure}
+
+Among the categorical features, the share of the poorest band rises with age, from 6\% in patients aged 50--59 to 19\% in patients aged 80 and over. Gender, eye and ethnicity change the class mix only a little. Patients with both eyes treated from baseline (\texttt{FirstTreatedEye}=Both) have fewer scans in the $\geq$70 band.
+
+%=====================================================================
+\section{Experimental Setup}
+\textit{Model comparison.} Each candidate pipeline was evaluated with 5-fold \texttt{Stratified\-Group\-KFold} on Train.csv, with patients as groups. We recorded accuracy, balanced accuracy, macro precision, recall and F1, weighted F1, QWK, macro one-vs-rest ROC-AUC, the training-fold macro-F1 (to detect overfitting) and the fit time.
+
+\textit{Hyper-parameter tuning.} The three best non-trivial models, plus logistic regression as an interpretable reference, were tuned with \texttt{Randomized\-SearchCV} (8--15 candidates each, macro-F1, 3-fold \texttt{Stratified\-Group\-KFold}). To fit the compute budget (4 CPU cores), the search ran on a random 40\% subsample of the training patients (1,027 patients, 36,747 scans). Every tuned configuration was then re-scored with the same full 5-fold grouped CV as the baselines, so that default and tuned settings are compared on equal terms.
+
+\textit{Selection rule.} The configuration with the highest CV macro-F1 is selected. Configurations within 0.005 of the best are treated as tied, and the simpler or more interpretable model is preferred among them. The chosen configuration is refit on all of Train.csv and saved as one \texttt{joblib} pipeline that includes the preprocessing.
+
+\textit{Testing.} \texttt{src/test.py} loads \texttt{test.csv} and the checkpoint, checks again that no test patient occurs in Train.csv, and evaluates without any retraining. A post-selection benchmark of all candidates on the test set is reported only for transparency (Section~\ref{sec:compare}).
+
+%=====================================================================
+\section{Machine Learning Algorithms}
+\begin{itemize}
+\item \textbf{Majority-class baseline}: always predicts $\geq$70; this is a lower bound.
+\item \textbf{Logistic regression}: multinomial, L2-regularised, balanced weights. It is linear and interpretable.
+\item \textbf{Decision tree} \cite{breiman1984classification}: CART with depth 10 and at least 20 samples per leaf.
+\item \textbf{$k$-nearest neighbours} \cite{cover1967nearest}: $k=25$ with distance weighting on standardised features.
+\item \textbf{RBF support vector machine} \cite{cortes1995support}: a full kernel SVM does not scale to $\sim$74k training rows per fold, so the RBF kernel is approximated with the Nystr\"om method \cite{williams2001using} (300 components, $\gamma=0.1$) and a linear SVM is trained on top. It gives decision scores but no probabilities, so no ROC-AUC is reported for it.
+\item \textbf{Random forest} \cite{breiman2001random}: 200 trees, at least 5 samples per leaf, balanced-subsample weights.
+\item \textbf{Histogram gradient boosting} \cite{friedman2001greedy,ke2017lightgbm}: scikit-learn's LightGBM-style boosted trees with binned features and balanced class weights; early stopping was disabled so that no rows outside the grouped folds are used for validation.
+\item \textbf{XGBoost} \cite{chen2016xgboost}: regularised gradient boosting with histogram tree building and balanced sample weights.
+\end{itemize}
+
+%=====================================================================
+\section{Evaluation Metrics}
+For class $c$, $\text{Prec}_c=\frac{TP_c}{TP_c+FP_c}$, $\text{Rec}_c=\frac{TP_c}{TP_c+FN_c}$ and $F1_c=\frac{2\,\text{Prec}_c\text{Rec}_c}{\text{Prec}_c+\text{Rec}_c}$. \emph{Macro-F1} is the unweighted mean of $F1_c$ and treats the small middle bands as equally important. It is the primary metric. \emph{Weighted F1} weights each class by its support. \emph{Balanced accuracy} is the mean per-class recall. \emph{QWK} \cite{cohen1968weighted} measures agreement corrected for chance, with quadratic penalties for disagreements several bands apart. \emph{ROC-AUC} (one-vs-rest, macro) measures ranking quality. Because ROC can look optimistic under imbalance \cite{saito2015precision}, precision--recall curves and the average precision (PR-AUC) are also reported, along with confusion matrices.
+
+%=====================================================================
+\section{Results and Discussion}
+\subsection{Baseline comparison}
+Table~\ref{tab:baseline} gives the 5-fold patient-grouped CV results with default settings. All learned models beat the majority baseline by a large margin (macro-F1 0.43--0.49 vs.\ 0.16). The three tree ensembles lead, with macro-F1 between 0.478 and 0.485, and their fold-to-fold standard deviations (0.006--0.008) are as large as the gaps between them. Logistic regression and the single decision tree are about 0.03 lower, which suggests some useful non-linearity and feature interactions. $k$-NN has the lowest macro-F1 of the learned models and fits its training data perfectly (training macro-F1 1.000), a clear case of overfitting. The random forest also shows a large train--validation gap (0.90 vs.\ 0.48), while gradient boosting and the linear models generalise more consistently (Fig.~\ref{fig:cv}).
+
+\begin{table*}[!t]
+\caption{Baseline comparison on Train.csv: mean of 5-fold patient-grouped cross-validation (macro-F1 with standard deviation). The last column is macro-F1 on the training folds.}
+\label{tab:baseline}
+\centering
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Model & Accuracy & Bal. acc. & Macro-F1 & Weighted F1 & QWK & ROC-AUC & Train macro-F1 \\
+\midrule
+\inputtable{generated/table_baseline.tex}
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{03_train_vs_validation.png}
+\caption{Training-fold vs.\ validation-fold macro-F1 of the baseline models (5-fold grouped CV). A large gap indicates overfitting.}
+\label{fig:cv}
+\end{figure}
+
+\subsection{Hyper-parameter tuning}
+Table~\ref{tab:tuned} lists the search results; the chosen hyper-parameters are given in Table~\ref{tab:params}. Scores on the 40\% search subsample are lower than on the full training set because each model sees fewer patients. Re-scored on the full 5-fold CV, tuning improved histogram gradient boosting slightly (0.485$\rightarrow$0.487), improved XGBoost by 0.008 and reduced its train--validation gap, and improved the random forest by 0.003 while shrinking its overfitting (training macro-F1 0.90$\rightarrow$0.70). Tuning did not change logistic regression (the best $C$ is $\approx$1). The gains are small compared with the fold-to-fold variation, which suggests that performance is limited by the information in the features rather than by model capacity.
+
+\begin{table}[!t]
+\caption{Tuned models. Search = CV macro-F1 on the 40\% patient subsample; Default and Tuned = full 5-fold grouped CV macro-F1.}
+\label{tab:tuned}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & Iter. & Search & Default & Tuned & QWK & Train F1\\
+\midrule
+\inputtable{generated/table_tuned.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[!t]
+\caption{Best hyper-parameters found by randomized search.}
+\label{tab:params}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.7cm}p{6.1cm}@{}}
+\toprule
+Model & Parameters \\
+\midrule
+\inputtable{generated/table_params.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Test-set performance of the final model}
+The final model (tuned histogram gradient boosting) was evaluated once on the \testRows{} scans of the \testPatients{} held-out patients: accuracy \testAcc{}, balanced accuracy \testBalAcc{}, macro precision/recall/F1 \testPrecMacro{}/\testRecMacro{}/\testMacroF{}, weighted F1 \testWeightedF{}, QWK \testQWK{}, macro ROC-AUC \testAUC{} and macro PR-AUC \testPRAUC{}. These values are very close to the cross-validation estimates (macro-F1 \cvMacroF{}, balanced accuracy \cvBalAcc{}, QWK \cvQWK{}), which indicates that the grouped CV gave an unbiased estimate and that the model does not overfit to particular patients.
+
+Table~\ref{tab:perclass} and Fig.~\ref{fig:cm} show the class-wise behaviour. The extreme bands are recognised best ($\geq$70: F1 0.69; 0--35: F1 0.60), while the middle bands are hard (36--52: F1 0.31; 53--69: F1 0.37). Most errors fall into an adjacent band, which is why QWK (\testQWK{}) is much higher than the accuracy suggests. Balanced weighting raises the recall of the rare 36--52 band (0.42) at the cost of its precision (0.24). The ROC and PR curves (Fig.~\ref{fig:roc}) confirm this: AUC is highest for 0--35 and $\geq$70, and the PR curve of 36--52 stays close to its prevalence line.
+
+\begin{table}[!t]
+\caption{Per-class results of the final model on the held-out test set.}
+\label{tab:perclass}
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+grouped\_VA & Precision & Recall & F1 & Support \\
+\midrule
+\inputtable{generated/table_perclass.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\columnwidth]{test_confusion_matrix.png}
+\caption{Confusion matrix of the final model on the test set (row-normalised share, counts in brackets).}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.49\columnwidth]{test_roc_curves.png}\hfill
+\includegraphics[width=0.49\columnwidth]{test_precision_recall_curves.png}
+\caption{One-vs-rest ROC curves (left) and precision--recall curves (right) of the final model on the test set.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{Feature importance}
+Permutation importance on a held-out CV fold (Table~\ref{tab:imp}) ranks SHRM first by a wide margin, followed by RPE and IRF, which agrees with the EDA correlations. \texttt{Eye} and \texttt{FirstTreatedEye} are also informative. Together they say whether a scan comes from the first-treated or the fellow eye, and the two groups of eyes have different vision. Age contributes moderately. Ethnicity, gender and \texttt{DaysSinceBaseline} contribute little.
+
+\begin{table}[!t]
+\caption{Top-8 permutation importances of the final model (mean decrease in macro-F1, 5 repeats, held-out patient-grouped fold).}
+\label{tab:imp}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Input feature & Mean & SD\\
+\midrule
+\inputtable{generated/table_importance.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Model Comparison}
+\label{sec:compare}
+Table~\ref{tab:bench} shows every candidate refit on Train.csv and scored on the test set \emph{after} the final model had been fixed. It is reported only for transparency and was not used for any decision. The ranking matches the cross-validation: the three ensembles lie within 0.008 macro-F1 of each other, ahead of the SVM, logistic regression, decision tree and $k$-NN. The tuned random forest scores 0.001 higher macro-F1 than the selected model on this test set. That difference is far below the fold-to-fold standard deviation, so it does not justify changing a choice made on validation data.
+
+Strengths and weaknesses: \emph{logistic regression} is transparent and stable but misses non-linear effects; the \emph{decision tree} is readable but less accurate; \emph{$k$-NN} memorises the training data, generalises worst and is slow at prediction time; the \emph{RBF SVM} is competitive in accuracy but needs a kernel approximation at this scale and gives no calibrated probabilities; the \emph{random forest} is accurate but overfits strongly with default settings and produces large model files; \emph{gradient boosting} (histogram GB and XGBoost) gives the best balance of accuracy, small train--test gap, speed and model size.
+
+\begin{table}[!t]
+\caption{Post-selection benchmark on the held-out test set (not used for model selection).}
+\label{tab:bench}
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model (setting) & Acc. & Bal. acc. & Macro-F1 & QWK & AUC\\
+\midrule
+\inputtable{generated/table_benchmark.tex}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+%=====================================================================
+\section{Final Model Selection}
+The tuned histogram gradient boosting pipeline was selected because:
+\begin{enumerate}
+\item it had the highest patient-grouped CV macro-F1 (\cvMacroF{}) of all configurations, with a balanced accuracy (\cvBalAcc{}) within 0.002 of the best;
+\item its train--validation gap (0.55 vs.\ 0.49) is much smaller than that of the random forest (0.70 vs.\ 0.49), so it generalises more reliably;
+\item it is compact (0.8\,MB checkpoint with 180 shallow trees of at most 22 leaves), fast to train and predict, and gives class probabilities for the GUI;
+\item it handles the skewed, zero-inflated OCT volumes natively.
+\end{enumerate}
+The random forest and XGBoost were within the 0.005 tie tolerance. The random forest has the same complexity rank, so the higher CV score decided; XGBoost ranks as more complex. Logistic regression is more interpretable but 0.031 lower in macro-F1, which is outside the tolerance. The selected pipeline (preprocessing and classifier) was refit on all \trainRows{} training scans and saved as \texttt{models/best\_model.joblib}, with its metadata in \texttt{model\_metadata.json}.
+
+%=====================================================================
+\section{GUI Application}
+The Tkinter application (\texttt{gui/app.py}, Fig.~\ref{fig:gui}) loads the saved pipeline and its metadata. Input fields are created from the dataset's actual features: \texttt{DaysSinceBaseline}, five drop-down lists restricted to the categories seen in the data, and eight numeric fields for the OCT voxel counts. Inputs are validated before prediction:
+\begin{itemize}
+\item numbers must be finite;
+\item voxel counts must be non-negative and no larger than the number of voxels in one scan;
+\item days must be a whole number in a plausible range;
+\item every drop-down must have a selection.
+\end{itemize}
+All errors are shown at once: the fields concerned are highlighted in red with a message underneath. Each OCT field also shows its value converted to mm$^3$ as you type. The predicted class is displayed with its ETDRS meaning, the probability of each class (the predicted one outlined) and its position on the four-band VA scale. A table keeps the session\textquotesingle s recent predictions, showing the true label when a test-set example was loaded. An ``About the model'' dialog summarises the model and its cross-validated scores, and keyboard shortcuts are provided. A permanent banner states that the output is a machine-learning prediction and not a clinical diagnosis. A missing checkpoint is reported in the status bar and disables prediction instead of crashing. The GUI calls the same \texttt{VAPredictor} class as the testing workflow, so its predictions are identical to batch predictions; an automated test checks this. A browser version with the same inputs, checks and outputs is provided as a Streamlit app (\texttt{web/app.py}), which can be hosted for free on Streamlit Community Cloud.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{gui_screenshot_1_prediction.png}\\[3pt]
+\includegraphics[width=\columnwidth]{gui_screenshot_2_validation.png}
+\caption{GUI screenshots captured from the running application. Top: prediction for a test-set scan (true label 0--35, correctly predicted). Bottom: invalid inputs highlighted with inline error messages. The table at the bottom lists the session\textquotesingle s recent predictions.}
+\label{fig:gui}
+\end{figure}
+
+\textit{Software testing.} A pytest suite of \nTests{} test cases covers data loading, validation, preprocessing, the patient-level split (no overlap, reproducibility, stratification), model training, saving and loading, prediction consistency, the testing workflow (including a check that it does not modify the checkpoint), GUI input validation, GUI behaviour under a virtual display and the Streamlit web app. All \nPassed{} passed (Table~\ref{tab:tests}); the full record is in \texttt{docs/TESTING\_RECORD.md}.
+
+\begin{table}[!t]
+\caption{Automated test summary (actual pytest run).}
+\label{tab:tests}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Area & Passed & Total\\
+\midrule
+\inputtable{generated/table_tests.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Limitations}
+\begin{itemize}
+\item \textit{Limited information in the features.} Even the best model reaches a macro-F1 of only about 0.49. VA also depends on factors that are not in the data, such as foveal location of lesions, atrophy, fibrosis, earlier VA and treatment history \cite{schmidt2018machine,rohm2018predicting}.
+\item \textit{Patient definition.} The dataset documentation says each eye has its own ID, but in the released v4 file every ID contains both eyes. We grouped by ID, which is the conservative choice if an ID is a patient. If the same person appeared under two IDs, some leakage between partitions could remain, but this cannot be checked with the anonymised data.
+\item \textit{Repeated scans.} Patients with many visits contribute more rows and therefore more weight. Metrics are computed per scan; the mean per-patient accuracy on the test set is 0.530 (SD 0.230).
+\item \textit{Coarse target.} Ordered bands discard information. An ordinal or regression model on letter scores could perform better if the raw scores were available.
+\item \textit{Tuning budget.} Random search on a 40\% patient subsample with 8--15 candidates per model may have missed better settings, although the small gains from tuning suggest the remaining headroom is small.
+\item \textit{Single-centre data.} All data come from one hospital and one OCT device and segmentation model, so external validity is untested. The tool is not intended for clinical use.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusion}
+We built a complete, leakage-safe classification pipeline for the four-class \texttt{grouped\_VA} target of the Moorfields nAMD OCT dataset. Grouping by patient was applied to the train--test split, the cross-validation and the hyper-parameter search. Gradient-boosted and bagged tree ensembles performed best and were practically tied. The selected histogram gradient boosting pipeline reached macro-F1 \testMacroF{}, QWK \testQWK{} and ROC-AUC \testAUC{} on \testPatients{} unseen patients, in close agreement with cross-validation. SHRM, RPE and IRF volumes were the most informative biomarkers. The extreme VA bands can be identified reasonably well, but the middle bands cannot be separated reliably with these features alone. Future work could add baseline VA and lesion location, model the visit sequence of each eye, and use ordinal loss functions.
+
+\section*{Acknowledgment}
+The authors thank Moraes \emph{et al.} and Moorfields Eye Hospital for making the anonymised dataset publicly available.
+
+%=====================================================================
+\begin{thebibliography}{00}
+\bibitem{moraes2024quantifying} G.~Moraes, R.~Struyven, S.~K.~Wagner, T.~Liu, D.~Chong, A.~Abbas, R.~Chopra, P.~J.~Patel, K.~Balaskas, T.~D.~L.~Keenan, and P.~A.~Keane, ``Quantifying changes on OCT in eyes receiving treatment for neovascular age-related macular degeneration,'' \emph{Ophthalmol. Sci.}, vol.~4, no.~6, Art.~no.~100570, 2024, doi: 10.1016/j.xops.2024.100570.
+\bibitem{schmidt2016paradigm} U.~Schmidt-Erfurth and S.~M.~Waldstein, ``A paradigm shift in imaging biomarkers in neovascular age-related macular degeneration,'' \emph{Prog. Retin. Eye Res.}, vol.~50, pp.~1--24, 2016.
+\bibitem{defauw2018clinically} J.~De Fauw \emph{et al.}, ``Clinically applicable deep learning for diagnosis and referral in retinal disease,'' \emph{Nat. Med.}, vol.~24, pp.~1342--1350, 2018.
+\bibitem{moraes2021quantitative} G.~Moraes \emph{et al.}, ``Quantitative analysis of OCT for neovascular age-related macular degeneration using deep learning,'' \emph{Ophthalmology}, vol.~128, pp.~693--705, 2021, doi: 10.1016/j.ophtha.2020.09.025.
+\bibitem{keane2008relationship} P.~A.~Keane \emph{et al.}, ``Relationship between optical coherence tomography retinal parameters and visual acuity in neovascular age-related macular degeneration,'' \emph{Ophthalmology}, vol.~115, pp.~2206--2214, 2008.
+\bibitem{schlegl2018fully} T.~Schlegl \emph{et al.}, ``Fully automated detection and quantification of macular fluid in OCT using deep learning,'' \emph{Ophthalmology}, vol.~125, pp.~549--558, 2018.
+\bibitem{keenan2021automated} T.~D.~L.~Keenan \emph{et al.}, ``Automated quantitative assessment of retinal fluid volumes as important biomarkers in neovascular age-related macular degeneration,'' \emph{Am. J. Ophthalmol.}, vol.~224, pp.~267--281, 2021.
+\bibitem{yim2020predicting} J.~Yim \emph{et al.}, ``Predicting conversion to wet age-related macular degeneration using deep learning,'' \emph{Nat. Med.}, vol.~26, pp.~892--899, 2020, doi: 10.1038/s41591-020-0867-7.
+\bibitem{fasler2019one} K.~Fasler \emph{et al.}, ``One- and two-year visual outcomes from the Moorfields age-related macular degeneration database: a retrospective cohort study and an open science resource,'' \emph{BMJ Open}, vol.~9, Art.~no.~e027441, 2019.
+\bibitem{rohm2018predicting} M.~Rohm, V.~Tresp, M.~M\"uller, C.~Kern, I.~Manakov, M.~Weiss, D.~A.~Sim, S.~Priglinger, P.~A.~Keane, and K.~Kortuem, ``Predicting visual acuity by using machine learning in patients treated for neovascular age-related macular degeneration,'' \emph{Ophthalmology}, vol.~125, no.~7, pp.~1028--1036, 2018.
+\bibitem{schmidt2018machine} U.~Schmidt-Erfurth, H.~Bogunovic, A.~Sadeghipour, T.~Schlegl, G.~Langs, B.~S.~Gerendas, A.~Osborne, and S.~M.~Waldstein, ``Machine learning to analyze the prognostic value of current imaging biomarkers in neovascular age-related macular degeneration,'' \emph{Ophthalmol. Retina}, vol.~2, no.~1, pp.~24--30, 2018.
+\bibitem{cohen1968weighted} J.~Cohen, ``Weighted kappa: Nominal scale agreement provision for scaled disagreement or partial credit,'' \emph{Psychol. Bull.}, vol.~70, no.~4, pp.~213--220, 1968.
+\bibitem{pedregosa2011scikit} F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+\bibitem{chen2016xgboost} T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min.}, 2016, pp.~785--794.
+\bibitem{breiman1984classification} L.~Breiman, J.~H.~Friedman, R.~A.~Olshen, and C.~J.~Stone, \emph{Classification and Regression Trees}. Belmont, CA, USA: Wadsworth, 1984.
+\bibitem{cover1967nearest} T.~Cover and P.~Hart, ``Nearest neighbor pattern classification,'' \emph{IEEE Trans. Inf. Theory}, vol.~13, no.~1, pp.~21--27, 1967.
+\bibitem{cortes1995support} C.~Cortes and V.~Vapnik, ``Support-vector networks,'' \emph{Mach. Learn.}, vol.~20, no.~3, pp.~273--297, 1995.
+\bibitem{williams2001using} C.~K.~I.~Williams and M.~Seeger, ``Using the Nystr\"om method to speed up kernel machines,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol.~13, 2001, pp.~682--688.
+\bibitem{breiman2001random} L.~Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol.~45, no.~1, pp.~5--32, 2001.
+\bibitem{friedman2001greedy} J.~H.~Friedman, ``Greedy function approximation: A gradient boosting machine,'' \emph{Ann. Statist.}, vol.~29, no.~5, pp.~1189--1232, 2001.
+\bibitem{ke2017lightgbm} G.~Ke \emph{et al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Adv. Neural Inf. Process. Syst.}, vol.~30, 2017, pp.~3146--3154.
+\bibitem{saito2015precision} T.~Saito and M.~Rehmsmeier, ``The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets,'' \emph{PLoS ONE}, vol.~10, no.~3, Art.~no.~e0118432, 2015.
+\end{thebibliography}
+
+\EOD
+\end{document}
