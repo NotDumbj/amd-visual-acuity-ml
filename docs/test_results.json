@@ -1,0 +1,62 @@
+{
+  "total": 45,
+  "passed": 45,
+  "failed": 0,
+  "skipped": 0,
+  "groups": {
+    "Dataset loading": {
+      "passed": 2,
+      "total": 2
+    },
+    "Data validation": {
+      "passed": 4,
+      "total": 4
+    },
+    "Preprocessing": {
+      "passed": 4,
+      "total": 4
+    },
+    "Patient-level split": {
+      "passed": 4,
+      "total": 4
+    },
+    "GUI input validation": {
+      "passed": 14,
+      "total": 14
+    },
+    "GUI functionality": {
+      "passed": 3,
+      "total": 3
+    },
+    "GUI functionality / error handling": {
+      "passed": 1,
+      "total": 1
+    },
+    "Model training": {
+      "passed": 2,
+      "total": 2
+    },
+    "Model saving/loading": {
+      "passed": 2,
+      "total": 2
+    },
+    "Prediction consistency": {
+      "passed": 2,
+      "total": 2
+    },
+    "Error handling": {
+      "passed": 2,
+      "total": 2
+    },
+    "Testing workflow": {
+      "passed": 1,
+      "total": 1
+    },
+    "Web app (Streamlit)": {
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "command": "xvfb-run -a -s \"-screen 0 1400x1000x24\" python -m pytest -v --junitxml=docs/pytest_junit.xml",
+  "timestamp": "2026-11-29T12:39:18.041806+00:00"
+}
