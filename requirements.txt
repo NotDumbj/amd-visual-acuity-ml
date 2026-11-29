@@ -1,0 +1,20 @@
+# Python 3.10+ (developed and tested with Python 3.12.3)
+# scikit-learn and xgboost are pinned because the saved checkpoint (joblib) must be loaded
+# with the same versions that created it.
+scikit-learn==1.9.1
+xgboost==3.4.1
+numpy==2.5.5
+pandas==3.1.1
+scipy==1.18.1
+joblib==1.6.0
+matplotlib==3.11.2
+seaborn==0.13.2
+# notebooks and tests
+jupyter==1.1.1
+nbconvert==7.17.2
+nbformat==5.11.1
+ipykernel==7.4.0
+pytest==9.2.0
+# GUI uses Tkinter from the Python standard library
+# (on Debian/Ubuntu: sudo apt install python3-tk)
+streamlit==1.67.0
