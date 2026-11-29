@@ -1,0 +1,27 @@
+{
+  "accuracy": 0.5346135506523907,
+  "balanced_accuracy": 0.5021998570996645,
+  "precision_macro": 0.4922986179724441,
+  "recall_macro": 0.5021998570996645,
+  "f1_macro": 0.49019040126936464,
+  "precision_weighted": 0.5701364201393929,
+  "recall_weighted": 0.5346135506523907,
+  "f1_weighted": 0.5477290883800204,
+  "qwk": 0.611077897429406,
+  "roc_auc_ovr_macro": 0.7746035198938497,
+  "pr_auc_macro": 0.5192824334483462,
+  "model": "Hist. Gradient Boosting",
+  "test_rows": 23069,
+  "test_patients": 644,
+  "cleaning": {
+    "rows_in": 23069,
+    "dropped_missing_target": 0,
+    "dropped_no_oct_measurements": 0,
+    "dropped_negative_voxel_counts": 0,
+    "dropped_exact_duplicates": 0,
+    "rows_out": 23069,
+    "patients_out": 644
+  },
+  "per_patient_accuracy_mean": 0.5294704911989465,
+  "per_patient_accuracy_std": 0.23009154151379882
+}
