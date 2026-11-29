@@ -1,0 +1,125 @@
+{
+  "final_model_key": "hgb",
+  "final_model": "Hist. Gradient Boosting",
+  "variant": "tuned",
+  "best_params": {
+    "clf__l2_regularization": 0.0062353771356731605,
+    "clf__learning_rate": 0.020301330868858616,
+    "clf__max_features": 0.9077307142274171,
+    "clf__max_iter": 180,
+    "clf__max_leaf_nodes": 22,
+    "clf__min_samples_leaf": 182
+  },
+  "classifier_params": {
+    "categorical_features": "from_dtype",
+    "class_weight": "balanced",
+    "early_stopping": false,
+    "interaction_cst": null,
+    "l2_regularization": 0.0062353771356731605,
+    "learning_rate": 0.020301330868858616,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 0.9077307142274171,
+    "max_iter": 180,
+    "max_leaf_nodes": 22,
+    "min_samples_leaf": 182,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuning": "RandomizedSearchCV, 3-fold StratifiedGroupKFold on a 40% patient subsample of Train.csv, refit on all of Train.csv",
+  "selection_rule": "highest mean patient-grouped CV macro-F1; models within 0.005 are treated as tied and the simpler model is preferred",
+  "cv_scores": {
+    "cv_accuracy_mean": 0.5372358974425216,
+    "cv_accuracy_std": 0.00877305729611602,
+    "cv_balanced_accuracy_mean": 0.4978931181584946,
+    "cv_balanced_accuracy_std": 0.009027125211109417,
+    "cv_precision_macro_mean": 0.4876875324488312,
+    "cv_precision_macro_std": 0.009607338192178183,
+    "cv_recall_macro_mean": 0.4978931181584946,
+    "cv_recall_macro_std": 0.009027125211109417,
+    "cv_f1_macro_mean": 0.48679806702712175,
+    "cv_f1_macro_std": 0.009355350229916917,
+    "cv_f1_weighted_mean": 0.5505434614145035,
+    "cv_f1_weighted_std": 0.007546142607350702,
+    "cv_qwk_mean": 0.6152897358947405,
+    "cv_qwk_std": 0.019175004287491138,
+    "cv_roc_auc_ovr_mean": 0.7730371176417433,
+    "cv_roc_auc_ovr_std": 0.006060612537321989
+  },
+  "input_features": [
+    "DaysSinceBaseline",
+    "Neurosensory",
+    "RPE",
+    "IRF",
+    "SRF",
+    "SHRM",
+    "Drusenoid_PED",
+    "Serous_PED",
+    "Fibrovascular_PED",
+    "Eye",
+    "FirstTreatedEye",
+    "Gender",
+    "grouped_ethnicity",
+    "grouped_age"
+  ],
+  "class_order": [
+    "0-35",
+    "36-52",
+    "53-69",
+    "ge70"
+  ],
+  "class_descriptions": {
+    "0-35": "0-35 ETDRS letters (poorest vision)",
+    "36-52": "36-52 ETDRS letters",
+    "53-69": "53-69 ETDRS letters",
+    "ge70": ">= 70 ETDRS letters (best vision)"
+  },
+  "category_levels": {
+    "Eye": [
+      "Left",
+      "Right"
+    ],
+    "FirstTreatedEye": [
+      "Left",
+      "Right",
+      "Both"
+    ],
+    "Gender": [
+      "Female",
+      "Male"
+    ],
+    "grouped_ethnicity": [
+      "White",
+      "Black",
+      "Asian",
+      "Other or unknown"
+    ],
+    "grouped_age": [
+      "50-59",
+      "60-69",
+      "70-79",
+      "ge80"
+    ]
+  },
+  "trained_on": {
+    "rows": 92263,
+    "patients": 2568
+  },
+  "random_state": 42,
+  "created_utc": "2026-11-28T17:00:53+00:00",
+  "versions": {
+    "python": "3.12.3",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "xgboost": "3.4.1"
+  },
+  "quick_mode": false
+}

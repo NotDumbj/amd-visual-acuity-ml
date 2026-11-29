@@ -1,0 +1,21 @@
+16:37:22 Loaded Train.csv: 92263 rows, 2568 patients; cleaning log {'rows_in': 92263, 'dropped_missing_target': 0, 'dropped_no_oct_measurements': 0, 'dropped_negative_voxel_counts': 0, 'dropped_exact_duplicates': 0, 'rows_out': 92263, 'patients_out': 2568}
+16:37:26 [baseline] Majority-class baseline        macroF1=0.1601±0.0000 acc=0.4709 (4s)
+16:37:39 [baseline] Logistic Regression            macroF1=0.4560±0.0082 acc=0.5106 (13s)
+16:37:46 [baseline] Decision Tree                  macroF1=0.4525±0.0058 acc=0.5008 (7s)
+16:39:02 [baseline] K-Nearest Neighbours           macroF1=0.4282±0.0077 acc=0.5394 (76s)
+16:44:28 [baseline] SVM (RBF, Nystroem approx.)    macroF1=0.4718±0.0050 acc=0.5527 (326s)
+16:45:11 [baseline] Random Forest                  macroF1=0.4816±0.0083 acc=0.5623 (43s)
+16:45:44 [baseline] Hist. Gradient Boosting        macroF1=0.4846±0.0073 acc=0.5370 (33s)
+16:46:17 [baseline] XGBoost                        macroF1=0.4776±0.0062 acc=0.5359 (32s)
+16:46:17 Tuning: ['hgb', 'rf', 'xgb', 'logreg']
+16:46:17 Tuning subsample: 36747 rows / 1027 patients
+16:53:27 [tuned]    Hist. Gradient Boosting        macroF1=0.4629±0.0070 params={'clf__l2_regularization': 0.0062353771356731605, 'clf__learning_rate': 0.020301330868858616, 'clf__max_features': 0.9077307142274171, 'clf__max_iter': 180, 'clf__max_leaf_nodes': 22, 'clf__min_samples_leaf': 182} (430s)
+16:55:17 [tuned]    Random Forest                  macroF1=0.4694±0.0116 params={'clf__max_depth': 25, 'clf__max_features': 'sqrt', 'clf__min_samples_leaf': 21, 'clf__n_estimators': 252} (110s)
+16:57:14 [tuned]    XGBoost                        macroF1=0.4700±0.0101 params={'clf__colsample_bytree': 0.7252496259847715, 'clf__learning_rate': 0.020731503556707363, 'clf__max_depth': 3, 'clf__min_child_weight': 43.70990468130503, 'clf__n_estimators': 391, 'clf__reg_lambda': 0.7706460081641807, 'clf__subsample': 0.6063865008880857} (117s)
+16:57:49 [tuned]    Logistic Regression            macroF1=0.4421±0.0133 params={'clf__C': 1.0129197956845732} (35s)
+16:58:35 [tuned, full CV] Hist. Gradient Boosting   macroF1=0.4868±0.0094
+16:59:17 [tuned, full CV] Random Forest             macroF1=0.4854±0.0095
+16:59:41 [tuned, full CV] XGBoost                   macroF1=0.4858±0.0072
+16:59:53 [tuned, full CV] Logistic Regression       macroF1=0.4560±0.0082
+16:59:53 Selected final model: Hist. Gradient Boosting (tuned settings; CV macro-F1 0.4868; best 0.4868)
+17:00:54 Done in 23.5 min
