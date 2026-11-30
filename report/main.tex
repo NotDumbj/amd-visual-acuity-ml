@@ -7,6 +7,7 @@
 \usepackage{multirow}
 \usepackage{url}
 \graphicspath{{figures/}}
+\definecolor{accessblue}{gray}{0}  % black-and-white theme: headings, captions and header text in black
 \makeatletter\def\xfigwd{0pt}\makeatother % caption width helper used by ieeeaccess.cls for plain figure environments
 \input{generated/macros.tex}
 \makeatletter\newcommand\inputtable[1]{\@@input #1 }\makeatother
@@ -19,14 +20,14 @@
 
 \title{Patient-Grouped Machine Learning Classification of Visual Acuity Groups from OCT Biomarkers in Neovascular Age-Related Macular Degeneration}
 
-\author{\uppercase{Jibran}\authorrefmark{1} and \uppercase{[Group Member 2]}\authorrefmark{1}}
-\address[1]{Department of Computer Science, Bahria University, Islamabad Campus, Islamabad, Pakistan (Course: Machine Learning Lab; Instructor: Engr. Kamran Khan)}
+\author{\uppercase{Muhammad Jibran}\authorrefmark{1} and \uppercase{Muhammad Raza}\authorrefmark{1}}
+\address[1]{Bahria University, Islamabad Campus, Islamabad, Pakistan. Muhammad Jibran: enrollment 01-131232-062; Muhammad Raza: enrollment 01-131232-064 (Course: Machine Learning Lab; Instructor: Engr. Kamran Khan)}
 
 \markboth
-{Jibran \headeretal: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
-{Jibran \headeretal: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
+{M. Jibran and M. Raza: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
+{M. Jibran and M. Raza: Patient-Grouped ML Classification of Visual Acuity Groups from OCT Biomarkers}
 
-\corresp{Corresponding author: Jibran (Bahria University, Islamabad Campus).}
+\corresp{Corresponding author: Muhammad Jibran (01-131232-062).}
 
 \begin{abstract}
 Optical coherence tomography (OCT) is the main imaging modality for monitoring eyes treated for neovascular age-related macular degeneration (nAMD), and quantitative OCT biomarkers are known to be associated with vision. This project builds and evaluates a supervised classification system that predicts the visual acuity (VA) group \texttt{grouped\_VA} (four ETDRS letter bands: 0--35, 36--52, 53--69 and $\geq$70) from eight deep-learning-segmented OCT volumes and demographic and visit information in the public Moorfields Eye Hospital longitudinal nAMD dataset. Because every patient contributes many correlated scans (both eyes, many visits), the data were split by patient ID with a stratified group split (\trainPatients{} patients / \trainRows{} scans for training, \testPatients{} patients / \testRows{} scans for testing, no patient overlap), and all model selection used patient-grouped cross-validation. Eight classifiers were compared: a majority-class baseline, logistic regression, decision tree, $k$-nearest neighbours, an RBF support vector machine, random forest, histogram gradient boosting and XGBoost. The tree ensembles performed best and were statistically very close; the tuned histogram gradient boosting model was selected (cross-validated macro-F1 \cvMacroF{}$\pm$\cvMacroFsd{}). On the untouched test set it reached macro-F1 \testMacroF{}, accuracy \testAcc{}, balanced accuracy \testBalAcc{}, quadratic weighted kappa \testQWK{} and macro one-vs-rest ROC-AUC \testAUC{}. The extreme bands are recognised much better than the two middle bands. A Tkinter application exposes the saved pipeline for interactive prediction. The results show that segmented OCT volumes carry clear but limited information about VA band, and that patient-level splitting is essential for honest evaluation.

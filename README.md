@@ -247,4 +247,9 @@ cd report && pdflatex main.tex && pdflatex main.tex
 - The data come from a single hospital, a single OCT device and a single segmentation model. External validity is unknown. **Not for clinical use.**
 
 ## Authors
-Group project, two members: Jibran and [Group Member 2]. Fill in names and registration numbers before submission.
+| Name | Enrollment |
+|---|---|
+| Muhammad Jibran | 01-131232-062 |
+| Muhammad Raza | 01-131232-064 |
+
+Machine Learning Lab, Bahria University Islamabad Campus. Instructor: Engr. Kamran Khan.
