@@ -6,6 +6,11 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{url}
+% ieeeaccess.cls redefines the \year primitive; restore it while pgf/TikZ loads
+\ExplSyntaxOn\cs_set_eq:NN\accesssavedyear\year\cs_set_eq:NN\year\tex_year:D\ExplSyntaxOff
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\let\year\accesssavedyear
 \graphicspath{{figures/}}
 \definecolor{accessblue}{gray}{0}  % black-and-white theme: headings, captions and header text in black
 \makeatletter\def\xfigwd{0pt}\makeatother % caption width helper used by ieeeaccess.cls for plain figure environments
@@ -102,15 +107,34 @@ Fig.~\ref{fig:pipeline} summarises the workflow. All code is in Python with scik
 
 \begin{figure}[!t]
 \centering
-\fbox{\parbox{0.94\columnwidth}{\small\centering
-Raw CSV (\rawRows{} rows) $\rightarrow$ cleaning (\cleanRows{} rows)\\[2pt]
-$\downarrow$ StratifiedGroupKFold by patient ID (1 of 5 folds held out)\\[2pt]
-\textbf{Train.csv} (\trainPatients{} patients) \hfill \textbf{test.csv} (\testPatients{} patients)\\[2pt]
-$\downarrow$ EDA, 5-fold grouped CV of 8 models \hfill $|$ \\[2pt]
-$\downarrow$ randomized search (grouped CV) \hfill $|$ \\[2pt]
-$\downarrow$ selection, refit on all of Train.csv \hfill $|$ \\[2pt]
-\texttt{best\_model.joblib} $\longrightarrow$ single final evaluation $\longleftarrow$ \\[2pt]
-$\downarrow$ Tkinter GUI}}
+\begin{tikzpicture}[
+  node distance=3.2mm and 4mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize, inner sep=2.5pt, text width=#1},
+  box/.default=40mm,
+  arr/.style={-{Stealth[length=1.6mm]}, semithick}]
+\node[box] (raw) {\textbf{Raw dataset}\\ \rawRows{} scans, \rawPatients{} patients};
+\node[box, below=of raw] (clean) {\textbf{Cleaning}\\ drop rows without target or OCT\\ $\rightarrow$ \cleanRows{} scans};
+\node[box, below=of clean] (split) {\textbf{Patient-grouped split}\\ StratifiedGroupKFold by ID};
+\node[box, below=of split] (train) {\textbf{Train.csv}\\ \trainPatients{} patients, \trainRows{} scans};
+\node[box=21mm, right=6mm of train, dashed] (test) {\textbf{test.csv}\\ \testPatients{} patients\\ \testRows{} scans\\ \textit{held out}};
+\node[box, below=of train] (eda) {\textbf{EDA + preprocessing pipeline}\\ (fit on training folds only)};
+\node[box, below=of eda] (cv) {\textbf{Compare 8 models}\\ 5-fold grouped cross-validation};
+\node[box, below=of cv] (tune) {\textbf{Tune top models}\\ randomized search, grouped CV};
+\node[box, below=of tune] (sel) {\textbf{Select and refit}\\ $\rightarrow$ \texttt{best\_model.joblib}};
+\node[box=21mm] (eval) at (test |- sel) {\textbf{Final test}\\ evaluation\\ (used once)};
+\node[box, below=of sel] (gui) {\textbf{GUI}\\ Tkinter desktop + Streamlit web};
+\draw[arr] (raw) -- (clean);
+\draw[arr] (clean) -- (split);
+\draw[arr] (split) -- (train);
+\draw[arr] (split.east) -| (test.north);
+\draw[arr] (train) -- (eda);
+\draw[arr] (eda) -- (cv);
+\draw[arr] (cv) -- (tune);
+\draw[arr] (tune) -- (sel);
+\draw[arr] (sel) -- (gui);
+\draw[arr] (test.south) -- (eval.north);
+\draw[arr] (sel.east) -- (eval.west);
+\end{tikzpicture}
 \caption{Experimental workflow. The test partition is used only once, after the final model has been selected.}
 \label{fig:pipeline}
 \end{figure}
